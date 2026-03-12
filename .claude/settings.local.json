@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx expo start)",
+      "Bash(npm install expo-asset)",
+      "Read(//c/Users/ahmed/AppData/Roaming/Claude/local-agent-mode-sessions/skills-plugin/5302d002-9d79-40e0-ae77-d4c8094ed6df/d98509b8-2ba6-48e5-aec9-afe4c7b05f9c/skills/docx/**)",
+      "Bash(pandoc \"C:\\\\Users\\\\ahmed\\\\Downloads\\\\Ezra_PRD_v1.0.docx\" -o output.md)",
+      "Bash(python \"C:\\\\Users\\\\ahmed\\\\AppData\\\\Roaming\\\\Claude\\\\local-agent-mode-sessions\\\\skills-plugin\\\\5302d002-9d79-40e0-ae77-d4c8094ed6df\\\\d98509b8-2ba6-48e5-aec9-afe4c7b05f9c\\\\skills\\\\docx\\\\scripts\\\\office\\\\unpack.py\" \"C:\\\\Users\\\\ahmed\\\\Downloads\\\\Ezra_PRD_v1.0.docx\" \"C:\\\\Users\\\\ahmed\\\\Downloads\\\\ezra_prd_unpacked\")",
+      "Bash(pip install defusedxml -q)",
+      "Bash(python -c \"import sys; sys.stdout.buffer.write\\(sys.stdin.buffer.read\\(\\)\\)\" type C:UsersahmedDownloadsprd_content.txt)",
+      "Bash(npm install @supabase/supabase-js expo-secure-store expo-apple-authentication expo-auth-session expo-web-browser expo-crypto)",
+      "Bash(npx tsc --noEmit)",
+      "Bash(dir \"D:\\\\Document\\\\Projects\\\\ezra\\\\assets\")",
+      "Bash(dir \"D:\\\\Document\\\\Projects\\\\ezra\" /b)"
+    ]
+  }
+}

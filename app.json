@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "Ezra",
+    "slug": "ezra",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "scheme": "ezra",
+    "icon": "./assets/logo.png",
+    "splash": {
+      "image": "./assets/logo.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#F0F4FF"
+    },
+    "plugins": [
+      "expo-notifications",
+      "expo-secure-store",
+      "expo-apple-authentication",
+      "expo-updates"
+    ],
+    "updates": {
+      "url": "https://u.expo.dev/EXPO_PROJECT_ID"
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.ezra.app"
+    },
+    "android": {
+      "package": "com.ezra.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/logo.png",
+        "backgroundColor": "#F0F4FF"
+      }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "0da74d45-bcea-4c5c-b292-4cc6a466e5c2"
+      }
+    }
+  }
+}
