@@ -15,9 +15,11 @@ export type AuthError = { message: string };
 export const signUpWithEmail = async (
   email: string,
   password: string
-): Promise<{ error: AuthError | null }> => {
-  const { error } = await supabase.auth.signUp({ email, password });
-  return { error: error ? { message: error.message } : null };
+): Promise<{ error: AuthError | null; needsConfirmation: boolean }> => {
+  const { data, error } = await supabase.auth.signUp({ email, password });
+  // needsConfirmation = inscription OK mais pas de session (confirmation email requise)
+  const needsConfirmation = !error && data.session === null;
+  return { error: error ? { message: error.message } : null, needsConfirmation };
 };
 
 export const signInWithEmail = async (

@@ -166,9 +166,12 @@ export default function App(): React.ReactElement {
     if (loading) {
       return;
     }
-    const activeNames = state.streaks.filter((s) => s.isActive).map((s) => s.name);
-    void syncReminderNotifications(state.settings, activeNames);
-  }, [state.settings, state.streaks, loading]);
+    // Seulement les streaks actifs pas encore validés aujourd'hui
+    const pendingNames = state.streaks
+      .filter((s) => s.isActive && s.lastCheckIn !== todayKey)
+      .map((s) => s.name);
+    void syncReminderNotifications(state.settings, pendingNames);
+  }, [state.settings, state.streaks, loading, todayKey]);
 
   const addStreak = useCallback(
     (action: ActionTemplate, fromOnboarding = false): void => {
@@ -282,6 +285,15 @@ export default function App(): React.ReactElement {
     }));
   }, []);
 
+  const handleEditStreak = useCallback((streakId: string, name: string, icon: string): void => {
+    setState((previous) => ({
+      ...previous,
+      streaks: previous.streaks.map((s) =>
+        s.id === streakId ? { ...s, name: name.trim().slice(0, 40), icon } : s
+      )
+    }));
+  }, []);
+
   const handleFreeze = useCallback(
     (streakId: string): void => {
       setState((previous) => ({
@@ -317,6 +329,7 @@ export default function App(): React.ReactElement {
           onAddStreak={(action) => addStreak(action)}
           onCheckIn={handleCheckIn}
           onArchive={handleArchive}
+          onEdit={handleEditStreak}
         />
       );
     }
@@ -337,7 +350,7 @@ export default function App(): React.ReactElement {
         onUserChanged={(user) => setState((previous) => ({ ...previous, user }))}
       />
     );
-  }, [tab, state, todayKey, showCloudBanner, addStreak, handleCheckIn, handleArchive, handleRestore, handleDelete, handleSignOut]);
+  }, [tab, state, todayKey, showCloudBanner, addStreak, handleCheckIn, handleArchive, handleEditStreak, handleRestore, handleDelete, handleSignOut]);
 
   // While state is loading, show nothing — native splash is still visible
   if (loading) {

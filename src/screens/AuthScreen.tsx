@@ -10,7 +10,8 @@ import {
   TextInput,
   View
 } from "react-native";
-import { colors, radius, spacing } from "../constants/theme";
+import { radius, spacing } from "../constants/theme";
+import { useTheme } from "../contexts/ThemeContext";
 import {
   isAppleSignInAvailable,
   signInWithApple,
@@ -26,12 +27,16 @@ interface AuthScreenProps {
 type Mode = "login" | "signup";
 
 export const AuthScreen = ({ onDismiss }: AuthScreenProps): React.ReactElement => {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
+
   const [mode, setMode] = useState<Mode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [appleAvailable, setAppleAvailable] = useState(false);
+  const [confirmationSent, setConfirmationSent] = useState(false);
 
   useEffect(() => {
     isAppleSignInAvailable().then(setAppleAvailable);
@@ -44,13 +49,25 @@ export const AuthScreen = ({ onDismiss }: AuthScreenProps): React.ReactElement =
     }
     setLoading(true);
     setError(null);
-    const fn = mode === "login" ? signInWithEmail : signUpWithEmail;
-    const { error: authError } = await fn(email.trim(), password);
-    setLoading(false);
-    if (authError) {
-      setError(authError.message);
+
+    if (mode === "signup") {
+      const { error: authError, needsConfirmation } = await signUpWithEmail(email.trim(), password);
+      setLoading(false);
+      if (authError) {
+        setError(authError.message);
+      } else if (needsConfirmation) {
+        setConfirmationSent(true);
+      } else {
+        onDismiss();
+      }
     } else {
-      onDismiss();
+      const { error: authError } = await signInWithEmail(email.trim(), password);
+      setLoading(false);
+      if (authError) {
+        setError(authError.message);
+      } else {
+        onDismiss();
+      }
     }
   };
 
@@ -77,6 +94,25 @@ export const AuthScreen = ({ onDismiss }: AuthScreenProps): React.ReactElement =
       onDismiss();
     }
   };
+
+  // Écran affiché après inscription — en attente de confirmation email
+  if (confirmationSent) {
+    return (
+      <View style={styles.confirmRoot}>
+        <Text style={styles.confirmEmoji}>✉️</Text>
+        <Text style={styles.confirmTitle}>Vérifie ton email</Text>
+        <Text style={styles.confirmText}>
+          Un lien de confirmation a été envoyé à {"\n"}
+          <Text style={styles.confirmEmail}>{email.trim()}</Text>
+          {"\n\n"}
+          Clique sur le lien pour activer ton compte — l'app se connectera automatiquement.
+        </Text>
+        <Pressable onPress={onDismiss} style={styles.confirmButton}>
+          <Text style={styles.confirmButtonText}>Compris</Text>
+        </Pressable>
+      </View>
+    );
+  }
 
   return (
     <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === "ios" ? "padding" : undefined}>
@@ -160,114 +196,156 @@ export const AuthScreen = ({ onDismiss }: AuthScreenProps): React.ReactElement =
   );
 };
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: colors.background
-  },
-  content: {
-    padding: spacing.lg,
-    paddingBottom: spacing.xl,
-    gap: spacing.sm
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: "900",
-    color: colors.textPrimary,
-    marginBottom: 2
-  },
-  subtitle: {
-    fontSize: 14,
-    color: colors.textSecondary,
-    marginBottom: spacing.sm,
-    lineHeight: 20
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    backgroundColor: colors.card,
-    color: colors.textPrimary,
-    fontSize: 16
-  },
-  errorText: {
-    color: "#DC2626",
-    fontSize: 13
-  },
-  primaryButton: {
-    backgroundColor: colors.primary,
-    borderRadius: radius.md,
-    alignItems: "center",
-    paddingVertical: spacing.sm + 2
-  },
-  primaryButtonText: {
-    color: "#FFFFFF",
-    fontWeight: "800",
-    fontSize: 16
-  },
-  disabled: {
-    opacity: 0.5
-  },
-  dividerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    marginVertical: spacing.xs
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: colors.border
-  },
-  dividerText: {
-    color: colors.textSecondary,
-    fontSize: 13
-  },
-  socialButton: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    alignItems: "center",
-    paddingVertical: spacing.sm + 2,
-    backgroundColor: colors.card
-  },
-  socialButtonText: {
-    color: colors.textPrimary,
-    fontWeight: "700",
-    fontSize: 15
-  },
-  appleButton: {
-    borderRadius: radius.md,
-    alignItems: "center",
-    paddingVertical: spacing.sm + 2,
-    backgroundColor: "#000000"
-  },
-  appleButtonText: {
-    color: "#FFFFFF",
-    fontWeight: "700",
-    fontSize: 15
-  },
-  toggleRow: {
-    alignItems: "center",
-    marginTop: spacing.xs
-  },
-  toggleText: {
-    color: colors.textSecondary,
-    fontSize: 14
-  },
-  toggleLink: {
-    color: colors.primary,
-    fontWeight: "700"
-  },
-  dismissRow: {
-    alignItems: "center",
-    marginTop: spacing.sm
-  },
-  dismissText: {
-    color: colors.textSecondary,
-    fontSize: 13,
-    textDecorationLine: "underline"
-  }
-});
+const makeStyles = (colors: ReturnType<typeof useTheme>["colors"]) =>
+  StyleSheet.create({
+    root: {
+      flex: 1,
+      backgroundColor: colors.background
+    },
+    content: {
+      padding: spacing.lg,
+      paddingBottom: spacing.xl,
+      gap: spacing.sm
+    },
+    title: {
+      fontSize: 28,
+      fontWeight: "900",
+      color: colors.textPrimary,
+      marginBottom: 2
+    },
+    subtitle: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      marginBottom: spacing.sm,
+      lineHeight: 20
+    },
+    input: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.sm,
+      paddingVertical: spacing.sm,
+      paddingHorizontal: spacing.md,
+      backgroundColor: colors.card,
+      color: colors.textPrimary,
+      fontSize: 16
+    },
+    errorText: {
+      color: "#DC2626",
+      fontSize: 13
+    },
+    primaryButton: {
+      backgroundColor: colors.primary,
+      borderRadius: radius.md,
+      alignItems: "center",
+      paddingVertical: spacing.sm + 2
+    },
+    primaryButtonText: {
+      color: "#FFFFFF",
+      fontWeight: "800",
+      fontSize: 16
+    },
+    disabled: {
+      opacity: 0.5
+    },
+    dividerRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+      marginVertical: spacing.xs
+    },
+    dividerLine: {
+      flex: 1,
+      height: 1,
+      backgroundColor: colors.border
+    },
+    dividerText: {
+      color: colors.textSecondary,
+      fontSize: 13
+    },
+    socialButton: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: radius.md,
+      alignItems: "center",
+      paddingVertical: spacing.sm + 2,
+      backgroundColor: colors.card
+    },
+    socialButtonText: {
+      color: colors.textPrimary,
+      fontWeight: "700",
+      fontSize: 15
+    },
+    appleButton: {
+      borderRadius: radius.md,
+      alignItems: "center",
+      paddingVertical: spacing.sm + 2,
+      backgroundColor: "#000000"
+    },
+    appleButtonText: {
+      color: "#FFFFFF",
+      fontWeight: "700",
+      fontSize: 15
+    },
+    toggleRow: {
+      alignItems: "center",
+      marginTop: spacing.xs
+    },
+    toggleText: {
+      color: colors.textSecondary,
+      fontSize: 14
+    },
+    toggleLink: {
+      color: colors.primary,
+      fontWeight: "700"
+    },
+    dismissRow: {
+      alignItems: "center",
+      marginTop: spacing.sm
+    },
+    dismissText: {
+      color: colors.textSecondary,
+      fontSize: 13,
+      textDecorationLine: "underline"
+    },
+    confirmRoot: {
+      flex: 1,
+      backgroundColor: colors.background,
+      alignItems: "center",
+      justifyContent: "center",
+      padding: spacing.lg
+    },
+    confirmEmoji: {
+      fontSize: 56,
+      marginBottom: spacing.md
+    },
+    confirmTitle: {
+      color: colors.textPrimary,
+      fontSize: 24,
+      fontWeight: "900",
+      marginBottom: spacing.sm,
+      textAlign: "center"
+    },
+    confirmText: {
+      color: colors.textSecondary,
+      fontSize: 15,
+      lineHeight: 22,
+      textAlign: "center",
+      marginBottom: spacing.lg
+    },
+    confirmEmail: {
+      color: colors.primary,
+      fontWeight: "700"
+    },
+    confirmButton: {
+      backgroundColor: colors.primary,
+      borderRadius: radius.md,
+      paddingVertical: spacing.sm,
+      paddingHorizontal: spacing.xl,
+      alignItems: "center"
+    },
+    confirmButtonText: {
+      color: "#FFFFFF",
+      fontWeight: "800",
+      fontSize: 16
+    }
+  });

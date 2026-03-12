@@ -19,7 +19,7 @@
       "expo-updates"
     ],
     "updates": {
-      "url": "https://u.expo.dev/EXPO_PROJECT_ID"
+      "url": "https://u.expo.dev/0da74d45-bcea-4c5c-b292-4cc6a466e5c2"
     },
     "runtimeVersion": {
       "policy": "appVersion"

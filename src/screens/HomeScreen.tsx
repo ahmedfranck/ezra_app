@@ -15,6 +15,7 @@ interface HomeScreenProps {
   onAddStreak: (action: ActionTemplate) => void;
   onCheckIn: (streakId: string) => void;
   onArchive: (streakId: string) => void;
+  onEdit: (streakId: string, name: string, icon: string) => void;
 }
 
 export const HomeScreen = ({
@@ -24,7 +25,8 @@ export const HomeScreen = ({
   onDismissCloudBanner,
   onAddStreak,
   onCheckIn,
-  onArchive
+  onArchive,
+  onEdit
 }: HomeScreenProps): React.ReactElement => {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
@@ -93,6 +95,7 @@ export const HomeScreen = ({
               todayKey={todayKey}
               onCheckIn={onCheckIn}
               onArchive={onArchive}
+              onEdit={onEdit}
             />
           ))
         )}

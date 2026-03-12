@@ -32,7 +32,7 @@ const ensurePermission = async (): Promise<boolean> => {
 
 export const syncReminderNotifications = async (
   settings: NotificationSettings,
-  activeStreakNames: string[] = []
+  pendingStreakNames: string[] = []
 ): Promise<void> => {
   try {
     const allowed = await ensurePermission();
@@ -42,11 +42,16 @@ export const syncReminderNotifications = async (
 
     await Notifications.cancelAllScheduledNotificationsAsync();
 
+    // Tous les streaks ont déjà été validés aujourd'hui — aucun rappel nécessaire
+    if (pendingStreakNames.length === 0) {
+      return;
+    }
+
     if (settings.dailyReminderEnabled) {
       const { hour, minute } = parseTime(settings.dailyReminderTime);
       const body =
-        activeStreakNames.length === 1
-          ? `N'oublie pas ton streak ${activeStreakNames[0]} aujourd'hui !`
+        pendingStreakNames.length === 1
+          ? `N'oublie pas ton streak ${pendingStreakNames[0]} aujourd'hui !`
           : "N'oublie pas tes streaks aujourd'hui !";
 
       await Notifications.scheduleNotificationAsync({
