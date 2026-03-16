@@ -3,12 +3,77 @@ import * as WebBrowser from "expo-web-browser";
 import { supabase } from "../config/supabase";
 import { doAppleSignIn, isAppleAvailable } from "./appleAuthHelper";
 
-// Platform-specific Apple auth: appleAuthHelper.ios.ts / appleAuthHelper.android.ts
-// Metro automatically picks the correct file — expo-apple-authentication is never bundled on Android
-
 WebBrowser.maybeCompleteAuthSession();
 
 export type AuthError = { message: string };
+
+type AuthUrlResult = {
+  handled: boolean;
+  type: string | null;
+  error: AuthError | null;
+};
+
+const buildRedirectUri = (path: string): string =>
+  AuthSession.makeRedirectUri({
+    scheme: "ezra",
+    path,
+    preferLocalhost: true
+  });
+
+const parseAuthParams = (rawUrl: string): URLSearchParams | null => {
+  try {
+    const parsed = new URL(rawUrl);
+    const hashParams = new URLSearchParams(parsed.hash.replace(/^#/, ""));
+    const queryParams = parsed.searchParams;
+
+    const merged = new URLSearchParams();
+    queryParams.forEach((value, key) => merged.set(key, value));
+    hashParams.forEach((value, key) => merged.set(key, value));
+    return merged;
+  } catch {
+    return null;
+  }
+};
+
+export const consumeAuthUrl = async (rawUrl: string): Promise<AuthUrlResult> => {
+  const params = parseAuthParams(rawUrl);
+  if (!params) {
+    return { handled: false, type: null, error: null };
+  }
+
+  const type = params.get("type");
+  const accessToken = params.get("access_token");
+  const refreshToken = params.get("refresh_token");
+  const authError = params.get("error_description") ?? params.get("error");
+  const hasAuthPayload = Boolean(type || accessToken || refreshToken || authError);
+
+  if (!hasAuthPayload) {
+    return { handled: false, type: null, error: null };
+  }
+
+  if (authError) {
+    return { handled: true, type, error: { message: authError } };
+  }
+
+  if (!accessToken || !refreshToken) {
+    return {
+      handled: true,
+      type,
+      error: { message: "Lien de connexion/reinitialisation incomplet ou expire." }
+    };
+  }
+
+  const { error } = await supabase.auth.setSession({
+    access_token: accessToken,
+    refresh_token: refreshToken
+  });
+
+  if (error) {
+    return { handled: true, type, error: { message: error.message } };
+  }
+
+  return { handled: true, type, error: null };
+};
 
 // ---------- Email / Password ----------
 
@@ -17,7 +82,6 @@ export const signUpWithEmail = async (
   password: string
 ): Promise<{ error: AuthError | null; needsConfirmation: boolean }> => {
   const { data, error } = await supabase.auth.signUp({ email, password });
-  // needsConfirmation = inscription OK mais pas de session (confirmation email requise)
   const needsConfirmation = !error && data.session === null;
   return { error: error ? { message: error.message } : null, needsConfirmation };
 };
@@ -34,7 +98,7 @@ export const signInWithEmail = async (
 
 export const signInWithGoogle = async (): Promise<{ error: AuthError | null }> => {
   try {
-    const redirectUri = AuthSession.makeRedirectUri({ scheme: "ezra", path: "auth/callback" });
+    const redirectUri = buildRedirectUri("auth/callback");
 
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",
@@ -50,24 +114,34 @@ export const signInWithGoogle = async (): Promise<{ error: AuthError | null }> =
 
     const result = await WebBrowser.openAuthSessionAsync(data.url, redirectUri);
     if (result.type !== "success") {
-      return { error: null }; // user cancelled — not an error
+      return { error: null };
     }
 
-    const url = new URL(result.url);
-    const accessToken = url.searchParams.get("access_token");
-    const refreshToken = url.searchParams.get("refresh_token");
-
-    if (accessToken) {
-      await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken ?? "" });
+    const consumed = await consumeAuthUrl(result.url);
+    if (consumed.error) {
+      return { error: consumed.error };
     }
 
     return { error: null };
-  } catch (err) {
+  } catch {
     return { error: { message: "Erreur lors de la connexion Google" } };
   }
 };
 
-// ---------- Apple Sign-In (iOS only — stubs on Android via platform-specific files) ----------
+// ---------- Password Reset ----------
+
+export const sendPasswordResetEmail = async (email: string): Promise<{ error: AuthError | null }> => {
+  const redirectTo = buildRedirectUri("auth/reset-password");
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+  return { error: error ? { message: error.message } : null };
+};
+
+export const updatePassword = async (nextPassword: string): Promise<{ error: AuthError | null }> => {
+  const { error } = await supabase.auth.updateUser({ password: nextPassword });
+  return { error: error ? { message: error.message } : null };
+};
+
+// ---------- Apple Sign-In ----------
 
 export const isAppleSignInAvailable = (): Promise<boolean> => isAppleAvailable();
 

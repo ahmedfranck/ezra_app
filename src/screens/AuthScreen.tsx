@@ -14,6 +14,7 @@ import { radius, spacing } from "../constants/theme";
 import { useTheme } from "../contexts/ThemeContext";
 import {
   isAppleSignInAvailable,
+  sendPasswordResetEmail,
   signInWithApple,
   signInWithEmail,
   signInWithGoogle,
@@ -35,6 +36,7 @@ export const AuthScreen = ({ onDismiss }: AuthScreenProps): React.ReactElement =
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
   const [appleAvailable, setAppleAvailable] = useState(false);
   const [confirmationSent, setConfirmationSent] = useState(false);
 
@@ -47,8 +49,10 @@ export const AuthScreen = ({ onDismiss }: AuthScreenProps): React.ReactElement =
       setError("Email et mot de passe requis.");
       return;
     }
+
     setLoading(true);
     setError(null);
+    setInfo(null);
 
     if (mode === "signup") {
       const { error: authError, needsConfirmation } = await signUpWithEmail(email.trim(), password);
@@ -71,9 +75,31 @@ export const AuthScreen = ({ onDismiss }: AuthScreenProps): React.ReactElement =
     }
   };
 
+  const handleForgotPassword = async (): Promise<void> => {
+    if (!email.trim()) {
+      setError("Renseigne d'abord ton email pour recevoir le lien de reinitialisation.");
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+    setInfo(null);
+
+    const { error: resetError } = await sendPasswordResetEmail(email.trim());
+    setLoading(false);
+
+    if (resetError) {
+      setError(resetError.message);
+      return;
+    }
+
+    setInfo("Lien de reinitialisation envoye. Verifie ta boite email.");
+  };
+
   const handleGoogle = async (): Promise<void> => {
     setLoading(true);
     setError(null);
+    setInfo(null);
     const { error: authError } = await signInWithGoogle();
     setLoading(false);
     if (authError) {
@@ -86,6 +112,7 @@ export const AuthScreen = ({ onDismiss }: AuthScreenProps): React.ReactElement =
   const handleApple = async (): Promise<void> => {
     setLoading(true);
     setError(null);
+    setInfo(null);
     const { error: authError } = await signInWithApple();
     setLoading(false);
     if (authError) {
@@ -95,17 +122,16 @@ export const AuthScreen = ({ onDismiss }: AuthScreenProps): React.ReactElement =
     }
   };
 
-  // Écran affiché après inscription — en attente de confirmation email
   if (confirmationSent) {
     return (
       <View style={styles.confirmRoot}>
-        <Text style={styles.confirmEmoji}>✉️</Text>
-        <Text style={styles.confirmTitle}>Vérifie ton email</Text>
+        <Text style={styles.confirmEmoji}>Email</Text>
+        <Text style={styles.confirmTitle}>Verifie ton email</Text>
         <Text style={styles.confirmText}>
-          Un lien de confirmation a été envoyé à {"\n"}
+          Un lien de confirmation a ete envoye a {"\n"}
           <Text style={styles.confirmEmail}>{email.trim()}</Text>
           {"\n\n"}
-          Clique sur le lien pour activer ton compte — l'app se connectera automatiquement.
+          Clique sur le lien pour activer ton compte.
         </Text>
         <Pressable onPress={onDismiss} style={styles.confirmButton}>
           <Text style={styles.confirmButtonText}>Compris</Text>
@@ -129,12 +155,16 @@ export const AuthScreen = ({ onDismiss }: AuthScreenProps): React.ReactElement =
           placeholder="Email"
           placeholderTextColor={colors.textSecondary}
           value={email}
-          onChangeText={setEmail}
+          onChangeText={(value) => {
+            setEmail(value);
+            if (error) setError(null);
+          }}
           keyboardType="email-address"
           autoCapitalize="none"
           autoCorrect={false}
           editable={!loading}
         />
+
         <TextInput
           style={styles.input}
           placeholder="Mot de passe"
@@ -147,7 +177,14 @@ export const AuthScreen = ({ onDismiss }: AuthScreenProps): React.ReactElement =
           editable={!loading}
         />
 
+        {mode === "login" ? (
+          <Pressable onPress={() => void handleForgotPassword()} style={styles.forgotRow} disabled={loading}>
+            <Text style={styles.forgotText}>Mot de passe oublie ?</Text>
+          </Pressable>
+        ) : null}
+
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
+        {info ? <Text style={styles.infoText}>{info}</Text> : null}
 
         <Pressable style={[styles.primaryButton, loading && styles.disabled]} onPress={handleEmailAuth} disabled={loading}>
           {loading ? (
@@ -179,6 +216,7 @@ export const AuthScreen = ({ onDismiss }: AuthScreenProps): React.ReactElement =
           onPress={() => {
             setMode(mode === "login" ? "signup" : "login");
             setError(null);
+            setInfo(null);
           }}
           style={styles.toggleRow}
         >
@@ -229,9 +267,22 @@ const makeStyles = (colors: ReturnType<typeof useTheme>["colors"]) =>
       color: colors.textPrimary,
       fontSize: 16
     },
+    forgotRow: {
+      alignItems: "flex-end"
+    },
+    forgotText: {
+      color: colors.primary,
+      fontWeight: "700",
+      fontSize: 13
+    },
     errorText: {
       color: "#DC2626",
       fontSize: 13
+    },
+    infoText: {
+      color: colors.success,
+      fontSize: 13,
+      fontWeight: "700"
     },
     primaryButton: {
       backgroundColor: colors.primary,

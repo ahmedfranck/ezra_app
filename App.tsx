@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Alert, SafeAreaView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Alert, Linking, Platform, StyleSheet, View } from "react-native";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import * as ExpoSplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { BreakModal, BrokenStreak } from "./src/components/BreakModal";
 import { CelebrationOverlay } from "./src/components/CelebrationOverlay";
+import { ResetPasswordModal } from "./src/components/ResetPasswordModal";
 import { TabBar } from "./src/components/TabBar";
 import { lightColors } from "./src/constants/theme";
 import { ThemeProvider } from "./src/contexts/ThemeContext";
@@ -29,11 +31,10 @@ import {
   hasFreezeAvailable,
   reconcileStreaksForToday
 } from "./src/utils/streaks";
-import { mergeStreaks, migrateLocalToCloud, uploadStreaks } from "./src/services/sync";
-import { signOut as authSignOut } from "./src/services/auth";
+import { migrateLocalToCloud, uploadStreaks } from "./src/services/sync";
+import { consumeAuthUrl, signOut as authSignOut } from "./src/services/auth";
 import { supabase } from "./src/config/supabase";
 
-// Keep the native splash visible while the JS bundle + state load
 ExpoSplashScreen.preventAutoHideAsync().catch(() => {});
 
 const hasReconcileDifference = (left: EzraState["streaks"], right: EzraState["streaks"]): boolean => {
@@ -48,6 +49,7 @@ export default function App(): React.ReactElement {
   const [tab, setTab] = useState<TabKey>("home");
   const [todayKey, setTodayKey] = useState(nowDateKey());
   const [celebrationMessage, setCelebrationMessage] = useState<string | null>(null);
+  const [resetModalVisible, setResetModalVisible] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -71,7 +73,6 @@ export default function App(): React.ReactElement {
         setBrokenStreaks(brokenOnLoad);
       }
       setLoading(false);
-      // Hide native splash — our React splash takes over seamlessly
       await ExpoSplashScreen.hideAsync().catch(() => {});
     })();
     return () => {
@@ -79,7 +80,6 @@ export default function App(): React.ReactElement {
     };
   }, []);
 
-  // Listen for Supabase auth state changes
   useEffect(() => {
     const { data: listener } = supabase.auth.onAuthStateChange(async (_event, session) => {
       if (!session) {
@@ -99,7 +99,6 @@ export default function App(): React.ReactElement {
       setState((previous) => {
         const wasLoggedOut = previous.user === null;
         if (wasLoggedOut) {
-          // Trigger cloud migration on first sign-in
           void migrateLocalToCloud(user.id, previous.streaks).then((mergedStreaks) => {
             setState((prev) => ({ ...prev, user, streaks: mergedStreaks }));
           });
@@ -111,6 +110,54 @@ export default function App(): React.ReactElement {
 
     return () => {
       listener.subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+
+    const clearWebHash = (): void => {
+      if (Platform.OS !== "web" || typeof window === "undefined" || !window.location.hash) {
+        return;
+      }
+      window.history.replaceState({}, document.title, `${window.location.pathname}${window.location.search}`);
+    };
+
+    const handleIncomingUrl = async (incomingUrl: string | null): Promise<void> => {
+      if (!incomingUrl) {
+        return;
+      }
+
+      const consumed = await consumeAuthUrl(incomingUrl);
+      if (!consumed.handled) {
+        return;
+      }
+
+      clearWebHash();
+
+      if (consumed.error) {
+        if (mounted) {
+          Alert.alert("Lien invalide", consumed.error.message);
+        }
+        return;
+      }
+
+      if (consumed.type === "recovery" && mounted) {
+        setResetModalVisible(true);
+      }
+    };
+
+    void Linking.getInitialURL().then((url) => {
+      void handleIncomingUrl(url);
+    });
+
+    const subscription = Linking.addEventListener("url", (event) => {
+      void handleIncomingUrl(event.url);
+    });
+
+    return () => {
+      mounted = false;
+      subscription.remove();
     };
   }, []);
 
@@ -156,7 +203,6 @@ export default function App(): React.ReactElement {
     void saveState(state);
   }, [state, loading]);
 
-  // Keep Supabase in sync whenever streaks change while logged in
   useEffect(() => {
     if (loading || !state.user) return;
     void uploadStreaks(state.user.id, state.streaks);
@@ -166,7 +212,6 @@ export default function App(): React.ReactElement {
     if (loading) {
       return;
     }
-    // Seulement les streaks actifs pas encore validés aujourd'hui
     const pendingNames = state.streaks
       .filter((s) => s.isActive && s.lastCheckIn !== todayKey)
       .map((s) => s.name);
@@ -350,9 +395,20 @@ export default function App(): React.ReactElement {
         onUserChanged={(user) => setState((previous) => ({ ...previous, user }))}
       />
     );
-  }, [tab, state, todayKey, showCloudBanner, addStreak, handleCheckIn, handleArchive, handleEditStreak, handleRestore, handleDelete, handleSignOut]);
+  }, [
+    tab,
+    state,
+    todayKey,
+    showCloudBanner,
+    addStreak,
+    handleCheckIn,
+    handleArchive,
+    handleEditStreak,
+    handleRestore,
+    handleDelete,
+    handleSignOut
+  ]);
 
-  // While state is loading, show nothing — native splash is still visible
   if (loading) {
     return (
       <SafeAreaView style={styles.centered}>
@@ -381,17 +437,20 @@ export default function App(): React.ReactElement {
   );
 
   return (
-    <ThemeProvider isDark={isDark}>
-      {appContent}
-      {!splashDone && <SplashAnimated onFinish={() => setSplashDone(true)} />}
-      {splashDone && (
-        <BreakModal
-          brokenStreaks={brokenStreaks}
-          onDismiss={() => setBrokenStreaks([])}
-          onFreeze={handleFreeze}
-        />
-      )}
-    </ThemeProvider>
+    <SafeAreaProvider>
+      <ThemeProvider isDark={isDark}>
+        {appContent}
+        <ResetPasswordModal visible={resetModalVisible} onClose={() => setResetModalVisible(false)} />
+        {!splashDone && <SplashAnimated onFinish={() => setSplashDone(true)} />}
+        {splashDone && (
+          <BreakModal
+            brokenStreaks={brokenStreaks}
+            onDismiss={() => setBrokenStreaks([])}
+            onFreeze={handleFreeze}
+          />
+        )}
+      </ThemeProvider>
+    </SafeAreaProvider>
   );
 }
 
