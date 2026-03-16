@@ -1,5 +1,7 @@
 import React, { useEffect, useRef } from "react";
-import { Animated, Image, StyleSheet } from "react-native";
+import { Animated, Image, Platform, StyleSheet } from "react-native";
+
+const useNative = Platform.OS !== "web";
 
 interface Props {
   onFinish: () => void;
@@ -25,12 +27,12 @@ export const SplashAnimated: React.FC<Props> = ({ onFinish }) => {
           toValue: 1,
           friction: 6,
           tension: 90,
-          useNativeDriver: true
+          useNativeDriver: useNative
         }),
         Animated.timing(logoOpacity, {
           toValue: 1,
           duration: 450,
-          useNativeDriver: true
+          useNativeDriver: useNative
         })
       ]),
       // Phase 2 — hold
@@ -39,7 +41,7 @@ export const SplashAnimated: React.FC<Props> = ({ onFinish }) => {
       Animated.timing(screenOpacity, {
         toValue: 0,
         duration: 450,
-        useNativeDriver: true
+        useNativeDriver: useNative
       })
     ]).start(() => onFinish());
   }, [logoScale, logoOpacity, screenOpacity, onFinish]);

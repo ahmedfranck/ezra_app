@@ -1,5 +1,7 @@
 import React, { useEffect, useRef } from "react";
-import { Animated, StyleSheet, Text, View } from "react-native";
+import { Animated, Platform, StyleSheet, Text, View } from "react-native";
+
+const useNative = Platform.OS !== "web";
 import { radius, spacing } from "../constants/theme";
 import { useTheme } from "../contexts/ThemeContext";
 
@@ -28,20 +30,20 @@ export const CelebrationOverlay = ({
         Animated.timing(opacity, {
           toValue: 1,
           duration: 180,
-          useNativeDriver: true
+          useNativeDriver: useNative
         }),
         Animated.spring(scale, {
           toValue: 1,
           friction: 6,
           tension: 70,
-          useNativeDriver: true
+          useNativeDriver: useNative
         })
       ]),
       Animated.delay(950),
       Animated.timing(opacity, {
         toValue: 0,
         duration: 220,
-        useNativeDriver: true
+        useNativeDriver: useNative
       })
     ]).start(() => {
       scale.setValue(0.8);
